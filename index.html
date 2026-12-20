@@ -115,7 +115,7 @@
     let muniGeoData = [];
       Promise.all([
       fetch('./Hokkaido.json').then(function(r) { return r.json(); }),
-       fetch('./Sapporo.json').then(function(r) { return r.json(); })
+            fetch('./HokkaidoDesignated%20city%20.json').then(function(r) { return r.json(); })
     ]).then(function(results) {
       const hkd = results[0].features || [];
       const spr = (results[1].features || []).filter(function(f) {
