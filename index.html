@@ -220,22 +220,22 @@
 
           // ポリゴンデータから「札幌市北区」「江別市」「栗山町」のような純粋な市町村・区名を取り出す共通関数
           function getCleanCityName(pr) {
-            const g = pr.N03_003 || '';
-            const m = pr.N03_004 || '';
-            if (g.slice(-1) === '市' && m) return g + m;
-            if (m.indexOf('郡') !== -1) return m.split('郡')[1];
-            return m || g;
+            const c3 = (pr.N03_003 || '').trim();
+            const c4 = (pr.N03_004 || '').trim();
+            // 政令指定都市（札幌市など）：c3が「札幌市」、c4が「北区」→「札幌市北区」
+            if (c3 === '札幌市' && c4) return c3 + c4;
+            // それ以外の市町村はすべて c4（江別市、旭川市、岩見沢市、別海町など）に入っている
+            return c4 || c3;
           }
 
           const cityMax = {};
           const hkdPts = pts.filter(function(p) { return p.pref === '北海道'; });
           muniGeoData.forEach(function(f) {
-            const pr = f.properties || {};
-            const name = getCleanCityName(pr);
-            const candidates = [name, pr.N03_004].filter(function(s) { return s && s.length >= 2; });
+            const name = getCleanCityName(f.properties || {});
+            if (!name) return;
             hkdPts.forEach(function(p) {
-              const hit = candidates.some(function(k) { return p.addr.indexOf(k) === 0; });
-              if (hit && name) {
+              // 観測点名（例：札幌市北区篠路、岩見沢市5条、別海町常盤）が「市町村名」で始まるか完全一致するか
+              if (p.addr.indexOf(name) === 0) {
                 if (!cityMax[name] || p.scale > cityMax[name]) cityMax[name] = p.scale;
               }
             });
@@ -257,6 +257,7 @@
               layer.bindPopup('<b>' + name + '</b><br>最大観測震度: ' + formatScale(cityMax[name]));
             }
           }).addTo(areaLayer);
+
 
 
 
