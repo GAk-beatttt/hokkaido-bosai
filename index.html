@@ -113,10 +113,18 @@
     const markersLayer = L.layerGroup().addTo(map);
     const areaLayer = L.layerGroup().addTo(map);
     let muniGeoData = [];
-    fetch('./Hokkaido%20B.json').then(function(r) { return r.json(); }).then(function(g) {
-  muniGeoData = (g.features || []).filter(function(f) { return f.properties && f.properties.N03_001 === '北海道'; });
-  document.getElementById('status-text').textContent = '北海道市町村読込完了 (' + muniGeoData.length + '区域)';
-});
+      Promise.all([
+      fetch('./Hokkaido.json').then(function(r) { return r.json(); }),
+      fetch('./Sapporo.json').then(function(r) { return r.json(); })
+    ]).then(function(results) {
+      const hkd = results[0].features || [];
+      const spr = (results[1].features || []).filter(function(f) {
+        return f.properties && f.properties.N03_003 === '札幌市';
+      });
+      muniGeoData = hkd.concat(spr);
+      document.getElementById('status-text').textContent = '北海道＋札幌10区読込完了 (' + muniGeoData.length + '区域)';
+    });
+
 
 
 
