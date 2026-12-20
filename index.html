@@ -218,51 +218,45 @@
             L.circleMarker([eq.hypocenter.latitude, eq.hypocenter.longitude], { radius: r, fillColor: c, color: c, weight: 2, opacity: 0.9, fillOpacity: 0.45 }).addTo(areaLayer);
           }
 
+          // ポリゴンデータから「札幌市北区」「江別市」「栗山町」のような純粋な市町村・区名を取り出す共通関数
+          function getCleanCityName(pr) {
+            const g = pr.N03_003 || '';
+            const m = pr.N03_004 || '';
+            // 1. 札幌市など政令指定都市の区（gが「札幌市」、mが「北区」の場合 → 「札幌市北区」）
+            if (g.slice(-1) === '市' && m) return g + m;
+            // 2. mの中に「〇〇郡△△町」と郡名までくっついている場合 → 「郡」の後ろだけ取り出す
+            if (m.indexOf('郡') !== -1) return m.split('郡')[1];
+            // 3. それ以外（江別市、岩見沢市、別海町など）
+            return m;
+          }
+
           const cityMax = {};
           pts.filter(function(p) { return p.pref === '北海道'; }).forEach(function(p) {
             muniGeoData.forEach(function(f) {
-              const pr = f.properties || {};
-              const g = pr.N03_003 || '';
-              const m = pr.N03_004 || '';
-              const nameA = (g.slice(-1) === '市') ? (g + m) : ''; // 例：札幌市北区
-              const nameB = m;                                      // 例：別海町、江別市、または札幌市北区
-              if (nameA && p.addr.indexOf(nameA) === 0) {
-                if (!cityMax[nameA] || p.scale > cityMax[nameA]) cityMax[nameA] = p.scale;
-              }
-              if (nameB && p.addr.indexOf(nameB) === 0) {
-                if (!cityMax[nameB] || p.scale > cityMax[nameB]) cityMax[nameB] = p.scale;
+              const name = getCleanCityName(f.properties || {});
+              if (name && p.addr.indexOf(name) === 0) {
+                if (!cityMax[name] || p.scale > cityMax[name]) cityMax[name] = p.scale;
               }
             });
           });
 
           const hitFeatures = muniGeoData.filter(function(f) {
-            const pr = f.properties || {};
-            const g = pr.N03_003 || '';
-            const m = pr.N03_004 || '';
-            const nameA = (g.slice(-1) === '市') ? (g + m) : '';
-            return (cityMax[nameA] > 0) || (cityMax[m] > 0);
+            const name = getCleanCityName(f.properties || {});
+            return cityMax[name] > 0;
           });
 
           L.geoJSON({ type: 'FeatureCollection', features: hitFeatures }, {
             style: function(f) {
-              const pr = f.properties || {};
-              const g = pr.N03_003 || '';
-              const m = pr.N03_004 || '';
-              const nameA = (g.slice(-1) === '市') ? (g + m) : '';
-              const sc = cityMax[nameA] || cityMax[m];
-              const col = colorMap[sc] || '#64748b';
+              const name = getCleanCityName(f.properties || {});
+              const col = colorMap[cityMax[name]] || '#64748b';
               return { fillColor: col, fillOpacity: 0.45, color: col, weight: 1.2, opacity: 0.9 };
             },
             onEachFeature: function(f, layer) {
-              const pr = f.properties || {};
-              const g = pr.N03_003 || '';
-              const m = pr.N03_004 || '';
-              const nameA = (g.slice(-1) === '市') ? (g + m) : '';
-              const label = cityMax[nameA] ? nameA : m;
-              const sc = cityMax[nameA] || cityMax[m];
-              layer.bindPopup('<b>' + label + '</b><br>最大観測震度: ' + formatScale(sc));
+              const name = getCleanCityName(f.properties || {});
+              layer.bindPopup('<b>' + name + '</b><br>最大観測震度: ' + formatScale(cityMax[name]));
             }
           }).addTo(areaLayer);
+
 
 
 
