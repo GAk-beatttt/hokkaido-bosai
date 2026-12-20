@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOKKAIDO DISASTER MONITOR</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #090b0e; color: #e2e8f0; font-family: sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  header { background: #11161d; border-bottom: 2px solid #f59e0b; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; }
+  .title-area { display: flex; align-items: center; gap: 12px; }
+  .badge-live { background: #dc2626; color: #fff; font-size: 11px; font-weight: bold; padding: 3px 8px; border-radius: 2px; }
+  h1 { font-size: 16px; color: #f8fafc; }
+  .clock { font-family: monospace; font-size: 15px; color: #38bdf8; }
+  .container { display: flex; flex: 1; height: calc(100vh - 48px); }
+  .sidebar { width: 390px; background: #0d1117; border-right: 1px solid #1e293b; display: flex; flex-direction: column; overflow-y: auto; padding: 14px; gap: 14px; }
+  .section-title { font-size: 12px; color: #94a3b8; border-left: 3px solid #38bdf8; padding-left: 8px; margin-bottom: 8px; }
+  .quick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .quick-btn { background: #161b22; border: 1px solid #30363d; color: #e2e8f0; text-decoration: none; padding: 8px 10px; font-size: 12px; border-radius: 4px; display: block; }
+  .quick-btn:hover { border-color: #f59e0b; background: #1f2937; }
+  .quick-btn span { display: block; font-size: 10px; color: #94a3b8; margin-top: 2px; }
+  .eq-list { display: flex; flex-direction: column; gap: 8px; }
+  .eq-card { background: #161b22; border: 1px solid #262f3d; border-left: 4px solid #64748b; padding: 10px 12px; border-radius: 4px; cursor: pointer; }
+  .eq-card:hover { background: #1e2631; }
+  .eq-card.hokkaido { border-color: #f59e0b; border-left: 5px solid #f59e0b; background: #1c1917; }
+  .eq-card.active { border-color: #38bdf8; background: #172536; }
+  .eq-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .eq-time { font-size: 11px; color: #94a3b8; font-family: monospace; }
+  .eq-tag-hkd { background: #f59e0b; color: #000; font-size: 10px; font-weight: bold; padding: 1px 6px; border-radius: 2px; }
+  .eq-main { display: flex; align-items: center; gap: 10px; }
+  .shindo-box { min-width: 44px; height: 44px; border-radius: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; background: #334155; color: #fff; }
+  .shindo-box small { font-size: 9px; font-weight: normal; }
+  .shindo-box span { font-size: 18px; line-height: 1.1; }
+  .shindo-10 { background: rgb(242, 242, 255); color: #000; }
+  .shindo-20 { background: rgb(0, 170, 255);   color: #000; }
+  .shindo-30 { background: rgb(0, 65, 255);    color: #fff; }
+  .shindo-40 { background: rgb(250, 230, 150); color: #000; }
+  .shindo-45 { background: rgb(255, 230, 0);   color: #000; }
+  .shindo-50 { background: rgb(255, 153, 0);   color: #000; }
+  .shindo-55 { background: rgb(255, 40, 0);    color: #fff; }
+  .shindo-60 { background: rgb(165, 0, 33);    color: #fff; }
+  .shindo-70 { background: rgb(180, 0, 104);   color: #fff; }
+  .eq-info { flex: 1; }
+  .eq-place { font-size: 14px; font-weight: bold; color: #f8fafc; }
+  .eq-detail { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+  #map { flex: 1; height: 100%; background: #090b0e; }
+  .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%); }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #161b22; color: #f8fafc; border: 1px solid #f59e0b; }
+  #detail-panel { display: none; position: fixed; top: 62px; right: 14px; z-index: 1000; width: 340px; max-height: calc(100vh - 80px); background: rgba(13, 17, 23, 0.95); border: 1px solid #38bdf8; border-radius: 6px; padding: 14px; overflow-y: auto; }
+  .btn-reset { background: #1e293b; color: #38bdf8; border: 1px solid #38bdf8; padding: 6px; border-radius: 4px; font-size: 12px; font-weight: bold; cursor: pointer; width: 100%; margin-bottom: 10px; }
+  .station-group { margin-bottom: 10px; }
+  .station-group-title { font-size: 12px; font-weight: bold; padding: 2px 8px; border-radius: 3px; margin-bottom: 4px; display: inline-block; }
+  .station-names { font-size: 11px; color: #cbd5e1; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <div class="title-area"><span class="badge-live">AUTO SYNC</span><h1>HOKKAIDO DISASTER MONITOR // 北海道広域防災モニター</h1></div>
+  <div class="clock" id="clock">--:--:-- JST</div>
+</header>
+<div class="container">
+  <aside class="sidebar">
+    <div>
+      <div class="section-title">北海道 インフラ・冬期交通監視（即時アクセス）</div>
+      <div class="quick-grid">
+        <a class="quick-btn" id="link-road" target="_blank">北の道ナビ <span>通行止め・峠カメラ</span></a>
+        <a class="quick-btn" id="link-blizzard" target="_blank">吹雪の視界情報 <span>ホワイトアウト予測</span></a>
+        <a class="quick-btn" id="link-power" target="_blank">ほくでん 停電情報 <span>道内停電エリア・復旧</span></a>
+        <a class="quick-btn" id="link-jr" target="_blank">JR北海道 運行情報 <span>運休・遅延状況</span></a>
+      </div>
+    </div>
+    <div style="flex: 1; display: flex; flex-direction: column;">
+      <div class="section-title" style="display:flex; justify-content:space-between;">
+        <span>最新地震情報（自動取得・北海道周辺強調）</span>
+        <span id="status-text" style="color:#38bdf8;">読込中...</span>
+      </div>
+      <div class="eq-list" id="eq-list"></div>
+    </div>
+  </aside>
+  <main id="map"></main>
+  <div id="detail-panel">
+    <button class="btn-reset" id="btn-reset">← 一覧に戻る</button>
+    <div id="detail-header" style="margin-bottom:8px; border-bottom:1px solid #334155; padding-bottom:6px;"></div>
+    <div id="detail-body"></div>
+  </div>
+</div>
+<script>
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = ['https:', '', 'unpkg.com', 'leaflet@1.9.4', 'dist', 'leaflet.css'].join('/');
+  document.head.appendChild(css);
+
+  const js = document.createElement('script');
+  js.src = ['https:', '', 'unpkg.com', 'leaflet@1.9.4', 'dist', 'leaflet.js'].join('/');
+  js.onload = startMonitor;
+  document.head.appendChild(js);
+
+  function startMonitor() {
+    document.getElementById('link-road').href = ['https:', '', 'northern-road.ceri.go.jp', 'navi', ''].join('/');
+    document.getElementById('link-blizzard').href = ['https:', '', 'northern-road.ceri.go.jp', 'navi', 'touge', 'fubuki.htm'].join('/');
+    document.getElementById('link-power').href = ['https:', '', 'teiden-info.hepco.co.jp', ''].join('/');
+    document.getElementById('link-jr').href = ['https:', '', 'www3.jrhokkaido.co.jp', 'webunkou', ''].join('/');
+
+    function updateClock() {
+      document.getElementById('clock').textContent = new Date().toLocaleString('ja-JP') + ' JST';
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    const map = L.map('map').setView([42.3, 142.5], 6);
+    const tileUrl = ['https:', '', 'cyberjapandata.gsi.go.jp', 'xyz', 'pale', '{z}', '{x}', '{y}.png'].join('/');
+    L.tileLayer(tileUrl, { attribution: '国土地理院', maxZoom: 18 }).addTo(map);
+    const markersLayer = L.layerGroup().addTo(map);
+    const areaLayer = L.layerGroup().addTo(map);
+    let muniGeoData = [];
+    const fbUrl = ['https:', '', 'raw.' + 'githubusercontent.com', 'dataofjapan', 'land', 'master', 'japan.geojson'].join('/');
+    fetch(fbUrl).then(function(r) { return r.json(); }).then(function(g) {
+      muniGeoData = g.features || [];
+      document.getElementById('status-text').textContent = '都道府県領域読込完了';
+    });
+
+    function formatScale(s) {
+      const m = { 10:'1', 20:'2', 30:'3', 40:'4', 45:'5弱', 50:'5強', 55:'6弱', 60:'6強', 70:'7' };
+      return m[s] || '-';
+    }
+
+    function isTargetArea(item) {
+      const targetPrefs = ['北海道', '青森県', '岩手県'];
+      if (item.points && item.points.some(function(p) { return targetPrefs.indexOf(p.pref) !== -1; })) return true;
+      const name = item.earthquake.hypocenter.name || '';
+      const kw = ['北海道','胆振','十勝','釧路','根室','オホーツク','宗谷','留萌','上川','空知','石狩','後志','渡島','檜山','日高','浦河','択捉','国後','色丹','青森','下北','津軽','岩手','三陸'];
+      return kw.some(function(k) { return name.indexOf(k) !== -1; });
+    }
+
+    async function fetchEq() {
+      const statusEl = document.getElementById('status-text');
+      try {
+        statusEl.textContent = '更新中...';
+        const apiUrl = ['https:', '', 'api.p2pquake.net', 'v2', 'history?codes=551&limit=100'].join('/');
+        const res = await fetch(apiUrl);
+        const data = await res.json();
+        const listEl = document.getElementById('eq-list');
+        listEl.innerHTML = '';
+        markersLayer.clearLayers();
+
+        const mergedMap = {};
+        data.forEach(function(item) {
+          if (!isTargetArea(item)) return;
+          const t = item.earthquake.time;
+          if (!mergedMap[t]) mergedMap[t] = item;
+          else if ((mergedMap[t].earthquake.hypocenter.name === '' && item.earthquake.hypocenter.name !== '') || (item.points || []).length > (mergedMap[t].points || []).length) mergedMap[t] = item;
+        });
+
+        const uniqueList = Object.values(mergedMap).sort(function(a, b) { return b.earthquake.time.localeCompare(a.earthquake.time); });
+        const colorMap = { 10:'rgb(242,242,255)', 20:'rgb(0,170,255)', 30:'rgb(0,65,255)', 40:'rgb(250,230,150)', 45:'rgb(255,230,0)', 50:'rgb(255,153,0)', 55:'rgb(255,40,0)', 60:'rgb(165,0,33)', 70:'rgb(180,0,104)' };
+
+        uniqueList.forEach(function(item) {
+          const eq = item.earthquake;
+          const hypo = eq.hypocenter;
+          const time = eq.time.slice(5, 16);
+          const place = hypo.name || '調査中';
+          const lat = hypo.latitude;
+          const lon = hypo.longitude;
+          const mag = hypo.magnitude !== -1 ? 'M' + hypo.magnitude.toFixed(1) : 'M不明';
+          const depth = hypo.depth !== -1 ? '深さ ' + hypo.depth + 'km' : '';
+          const maxScale = formatScale(eq.maxScale);
+          const col = colorMap[eq.maxScale] || '#64748b';
+          const shindoClass = eq.maxScale > 0 ? 'shindo-' + eq.maxScale : '';
+          const localPts = (item.points || []).filter(function(p) { return ['北海道', '青森県', '岩手県'].indexOf(p.pref) !== -1; }).sort(function(a, b) { return b.scale - a.scale; }).slice(0, 4).map(function(p) { return p.addr + '(' + formatScale(p.scale) + ')'; }).join(' ');
+
+          const card = document.createElement('div');
+          card.className = 'eq-card hokkaido';
+          card.innerHTML = '<div class="eq-header"><span class="eq-time">' + time + ' 発生</span><span class="eq-tag-hkd">北日本観測</span></div><div class="eq-main"><div class="shindo-box ' + shindoClass + '"><small>最大震度</small><span>' + maxScale + '</span></div><div class="eq-info"><div class="eq-place">' + place + '</div><div class="eq-detail">' + mag + ' / ' + depth + '</div>' + (localPts ? '<div style="font-size:11px; color:#fbbf24; margin-top:4px;">観測: ' + localPts + '</div>' : '') + '</div></div>';
+          listEl.appendChild(card);
+
+          if (lat !== -200 && lon !== -200) {
+            const r = hypo.magnitude !== -1 ? Math.max(4, Math.pow(1.55, hypo.magnitude) * 1.63) : 6;
+            const marker = L.circleMarker([lat, lon], { radius: r, fillColor: col, color: col, weight: 2, opacity: 0.9, fillOpacity: 0.45 }).addTo(markersLayer);
+            marker.bindPopup('<b>' + place + '</b><br>最大震度: ' + maxScale + ' / ' + mag);
+            card.addEventListener('click', function() {
+              map.flyTo([lat, lon], 8, { duration: 0.8 });
+              marker.openPopup();
+              showDetail(item, card);
+            });
+          }
+        });
+
+        document.getElementById('btn-reset').onclick = function() {
+          areaLayer.clearLayers();
+          markersLayer.addTo(map);
+          document.getElementById('detail-panel').style.display = 'none';
+          document.querySelectorAll('.eq-card').forEach(function(c) { c.classList.remove('active'); });
+        };
+
+        function showDetail(item, cardEl) {
+          map.removeLayer(markersLayer);
+          document.querySelectorAll('.eq-card').forEach(function(c) { c.classList.remove('active'); });
+          cardEl.classList.add('active');
+          const eq = item.earthquake;
+          const place = eq.hypocenter.name || '調査中';
+          const pts = item.points || [];
+          const grouped = {};
+          pts.forEach(function(p) { if (!grouped[p.scale]) grouped[p.scale] = []; grouped[p.scale].push(p.addr); });
+
+          document.getElementById('detail-header').innerHTML = '<div style="font-size:14px;font-weight:bold;">' + place + '（最大震度 ' + formatScale(eq.maxScale) + '）</div><div style="font-size:11px;color:#94a3b8;">' + eq.time + ' / 観測点 ' + pts.length + 'ヶ所</div>';
+          let html = '';
+          Object.keys(grouped).sort(function(a, b) { return Number(b) - Number(a); }).forEach(function(sc) {
+            html += '<div class="station-group"><div class="station-group-title shindo-' + sc + '">震度 ' + formatScale(Number(sc)) + '</div><div class="station-names">' + grouped[sc].join('、') + '</div></div>';
+          });
+          document.getElementById('detail-body').innerHTML = html || '詳細なし';
+          document.getElementById('detail-panel').style.display = 'block';
+
+          areaLayer.clearLayers();
+          if (eq.hypocenter.latitude !== -200) {
+            const r = eq.hypocenter.magnitude !== -1 ? Math.max(4, Math.pow(1.55, eq.hypocenter.magnitude) * 1.63) : 6;
+            const c = colorMap[eq.maxScale] || '#64748b';
+            L.circleMarker([eq.hypocenter.latitude, eq.hypocenter.longitude], { radius: r, fillColor: c, color: c, weight: 2, opacity: 0.9, fillOpacity: 0.45 }).addTo(areaLayer);
+          }
+
+          const prefMax = {};
+          pts.forEach(function(p) { if (!prefMax[p.pref] || p.scale > prefMax[p.pref]) prefMax[p.pref] = p.scale; });
+          const hitFeatures = muniGeoData.filter(function(f) { const name = (f.properties && (f.properties.nam_ja || f.properties.name)) || ''; return prefMax[name] > 0; });
+
+          L.geoJSON({ type: 'FeatureCollection', features: hitFeatures }, {
+            style: function(f) { const name = (f.properties && (f.properties.nam_ja || f.properties.name)) || ''; const col = colorMap[prefMax[name]] || '#64748b'; return { fillColor: col, fillOpacity: 0.4, color: col, weight: 1.5, opacity: 0.9 }; },
+            onEachFeature: function(f, layer) { const name = (f.properties && (f.properties.nam_ja || f.properties.name)) || ''; layer.bindPopup('<b>' + name + '</b><br>最大観測震度: ' + formatScale(prefMax[name])); }
+          }).addTo(areaLayer);
+        }
+
+        statusEl.textContent = '同期完了 (60秒自動更新)';
+      } catch (e) {
+        statusEl.textContent = '取得エラー';
+        console.error(e);
+      }
+    }
+
+    fetchEq();
+    setInterval(fetchEq, 60000);
+  }
+</script>
+</body>
+</html>
