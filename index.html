@@ -219,12 +219,13 @@
           }
 
           const cityMax = {};
-          pts.forEach(function(p) {
+          pts.filter(function(p) { return p.pref === '北海道'; }).forEach(function(p) {
             muniGeoData.forEach(function(f) {
               const pr = f.properties || {};
-              const city = pr.N03_003 || '';
-              const town = pr.N03_004 || '';
-              const fullName = (city.slice(-1) === '市') ? (city + town) : town;
+              const g = pr.N03_003 || ''; // 例：「札幌市」または「野付郡」
+              const m = pr.N03_004 || ''; // 例：「北区」または「別海町」
+              const fullName = (g.slice(-1) === '市') ? (g + m) : m;
+              // 観測点名（例：札幌市北区篠路、別海町常盤、江別市緑町）が市町村名で始まるかチェック
               if (fullName && p.addr.indexOf(fullName) === 0) {
                 if (!cityMax[fullName] || p.scale > cityMax[fullName]) cityMax[fullName] = p.scale;
               }
@@ -233,29 +234,30 @@
 
           const hitFeatures = muniGeoData.filter(function(f) {
             const pr = f.properties || {};
-            const city = pr.N03_003 || '';
-            const town = pr.N03_004 || '';
-            const fullName = (city.slice(-1) === '市') ? (city + town) : town;
+            const g = pr.N03_003 || '';
+            const m = pr.N03_004 || '';
+            const fullName = (g.slice(-1) === '市') ? (g + m) : m;
             return cityMax[fullName] > 0;
           });
 
           L.geoJSON({ type: 'FeatureCollection', features: hitFeatures }, {
             style: function(f) {
               const pr = f.properties || {};
-              const city = pr.N03_003 || '';
-              const town = pr.N03_004 || '';
-              const fullName = (city.slice(-1) === '市') ? (city + town) : town;
+              const g = pr.N03_003 || '';
+              const m = pr.N03_004 || '';
+              const fullName = (g.slice(-1) === '市') ? (g + m) : m;
               const col = colorMap[cityMax[fullName]] || '#64748b';
               return { fillColor: col, fillOpacity: 0.45, color: col, weight: 1.2, opacity: 0.9 };
             },
             onEachFeature: function(f, layer) {
               const pr = f.properties || {};
-              const city = pr.N03_003 || '';
-              const town = pr.N03_004 || '';
-              const fullName = (city.slice(-1) === '市') ? (city + town) : town;
+              const g = pr.N03_003 || '';
+              const m = pr.N03_004 || '';
+              const fullName = (g.slice(-1) === '市') ? (g + m) : m;
               layer.bindPopup('<b>' + fullName + '</b><br>最大観測震度: ' + formatScale(cityMax[fullName]));
             }
           }).addTo(areaLayer);
+
 
 
         }
