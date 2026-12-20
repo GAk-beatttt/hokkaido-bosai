@@ -222,19 +222,20 @@
           function getCleanCityName(pr) {
             const g = pr.N03_003 || '';
             const m = pr.N03_004 || '';
-            // 1. 札幌市など政令指定都市の区（gが「札幌市」、mが「北区」の場合 → 「札幌市北区」）
             if (g.slice(-1) === '市' && m) return g + m;
-            // 2. mの中に「〇〇郡△△町」と郡名までくっついている場合 → 「郡」の後ろだけ取り出す
             if (m.indexOf('郡') !== -1) return m.split('郡')[1];
-            // 3. それ以外（江別市、岩見沢市、別海町など）
-            return m;
+            return m || g;
           }
 
           const cityMax = {};
-          pts.filter(function(p) { return p.pref === '北海道'; }).forEach(function(p) {
-            muniGeoData.forEach(function(f) {
-              const name = getCleanCityName(f.properties || {});
-              if (name && p.addr.indexOf(name) === 0) {
+          const hkdPts = pts.filter(function(p) { return p.pref === '北海道'; });
+          muniGeoData.forEach(function(f) {
+            const pr = f.properties || {};
+            const name = getCleanCityName(pr);
+            const candidates = [name, pr.N03_004].filter(function(s) { return s && s.length >= 2; });
+            hkdPts.forEach(function(p) {
+              const hit = candidates.some(function(k) { return p.addr.indexOf(k) === 0; });
+              if (hit && name) {
                 if (!cityMax[name] || p.scale > cityMax[name]) cityMax[name] = p.scale;
               }
             });
@@ -256,6 +257,7 @@
               layer.bindPopup('<b>' + name + '</b><br>最大観測震度: ' + formatScale(cityMax[name]));
             }
           }).addTo(areaLayer);
+
 
 
 
