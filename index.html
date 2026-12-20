@@ -230,33 +230,49 @@
 
           const cityMax = {};
           const hkdPts = pts.filter(function(p) { return p.pref === '北海道'; });
+
           muniGeoData.forEach(function(f) {
-            const name = getCleanCityName(f.properties || {});
-            if (!name) return;
+            const pr = f.properties || {};
+            const g = pr.N03_003 || '';
+            const m = pr.N03_004 || '';
+            const fullName = (g === '札幌市') ? (g + m) : (m.indexOf('郡') !== -1 ? m.split('郡')[1] : m);
+            if (!fullName) return;
+
             hkdPts.forEach(function(p) {
-              // 観測点名（例：札幌市北区篠路、岩見沢市5条、別海町常盤）が「市町村名」で始まるか完全一致するか
-              if (p.addr.indexOf(name) === 0) {
-                if (!cityMax[name] || p.scale > cityMax[name]) cityMax[name] = p.scale;
+              if (p.addr.indexOf(fullName) === 0) {
+                if (!cityMax[fullName] || p.scale > cityMax[fullName]) {
+                  cityMax[fullName] = p.scale;
+                }
               }
             });
           });
 
           const hitFeatures = muniGeoData.filter(function(f) {
-            const name = getCleanCityName(f.properties || {});
-            return cityMax[name] > 0;
+            const pr = f.properties || {};
+            const g = pr.N03_003 || '';
+            const m = pr.N03_004 || '';
+            const fullName = (g === '札幌市') ? (g + m) : (m.indexOf('郡') !== -1 ? m.split('郡')[1] : m);
+            return cityMax[fullName] > 0;
           });
 
           L.geoJSON({ type: 'FeatureCollection', features: hitFeatures }, {
             style: function(f) {
-              const name = getCleanCityName(f.properties || {});
-              const col = colorMap[cityMax[name]] || '#64748b';
-              return { fillColor: col, fillOpacity: 0.45, color: col, weight: 1.2, opacity: 0.9 };
+              const pr = f.properties || {};
+              const g = pr.N03_003 || '';
+              const m = pr.N03_004 || '';
+              const fullName = (g === '札幌市') ? (g + m) : (m.indexOf('郡') !== -1 ? m.split('郡')[1] : m);
+              const col = colorMap[cityMax[fullName]] || '#64748b';
+              return { fillColor: col, fillOpacity: 0.5, color: '#ffffff', weight: 0.8, opacity: 0.5 };
             },
             onEachFeature: function(f, layer) {
-              const name = getCleanCityName(f.properties || {});
-              layer.bindPopup('<b>' + name + '</b><br>最大観測震度: ' + formatScale(cityMax[name]));
+              const pr = f.properties || {};
+              const g = pr.N03_003 || '';
+              const m = pr.N03_004 || '';
+              const fullName = (g === '札幌市') ? (g + m) : (m.indexOf('郡') !== -1 ? m.split('郡')[1] : m);
+              layer.bindPopup('<b>' + fullName + '</b><br>最大観測震度: ' + formatScale(cityMax[fullName]));
             }
           }).addTo(areaLayer);
+
 
 
 
